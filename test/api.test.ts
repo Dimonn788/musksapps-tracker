@@ -134,7 +134,7 @@ test('tracker: редиректы, клики, админ-API и защита UR
     assert.equal(duplicateData.error.code, 'CODE_TAKEN');
   });
 
-  await t.test('GET / редиректит на musksapps и учитывает root-клик', async () => {
+  await t.test('GET / редиректит на musksapps и не считает прямой переход', async () => {
     const response = await fetch(base + '/', {
       redirect: 'manual',
       headers: {
@@ -146,14 +146,8 @@ test('tracker: редиректы, клики, админ-API и защита UR
     assert.equal(response.status, 302);
     assert.equal(response.headers.get('location'), 'https://musksapps.layero.app');
 
-    const click = await pool.query<{ code: string; link_id: number | null; ip_hash: string; referrer: string }>(
-      `SELECT code, link_id, ip_hash, referrer FROM clicks WHERE code = 'root' ORDER BY id DESC LIMIT 1`,
-    );
-    assert.equal(click.rows.length, 1);
-    assert.equal(click.rows[0].link_id, null);
-    assert.equal(click.rows[0].referrer, 'https://musksapps.layero.app/');
-    assert.equal(click.rows[0].ip_hash, sha256Hex(`203.0.113.10:${IP_SALT}`));
-    assert.notEqual(click.rows[0].ip_hash, '203.0.113.10');
+    const clicks = await pool.query<{ count: number }>('SELECT COUNT(*)::int AS count FROM clicks');
+    assert.equal(clicks.rows[0].count, 0);
   });
 
   await t.test('GET /r/:code редиректит, пишет клик, UTM и хэширует IP', async () => {
@@ -244,14 +238,14 @@ test('tracker: редиректы, клики, админ-API и защита UR
       top_referrers: Array<{ host: string; count: number }>;
     };
     assert.equal(overview.days, 14);
-    assert.equal(overview.totals.all_time, 3); // root + клик до отключения + клик после включения
-    assert.equal(overview.totals.today, 3);
-    assert.equal(overview.totals.week, 3);
+    assert.equal(overview.totals.all_time, 2); // только клики по ссылкам
+    assert.equal(overview.totals.today, 2);
+    assert.equal(overview.totals.week, 2);
     assert.equal(overview.daily.length, 14);
-    assert.equal(overview.daily[overview.daily.length - 1].count, 3);
+    assert.equal(overview.daily[overview.daily.length - 1].count, 2);
     assert.equal(overview.top_links[0].code, 'spring_2026');
     assert.equal(overview.top_links[0].clicks_total, 2);
-    assert.equal(overview.top_referrers[0].host, 'musksapps.layero.app');
+    assert.equal(overview.top_referrers[0].host, 't.me');
     assert.equal(overview.top_referrers[0].count, 1);
 
     const weekOverview = await jsonRequest('/api/admin/overview?days=7', { headers: authHeaders });

@@ -211,8 +211,8 @@ export function createApp({ pool, config }: TrackerAppOptions): express.Express 
 
   app.get(
     '/',
-    asyncHandler(async (req, res) => {
-      await recordClick(req, null, 'root');
+    asyncHandler(async (_req, res) => {
+      // Прямые переходы на корень не считаем — статистика только по коротким ссылкам /r/:code.
       res.redirect(302, config.mainSiteUrl);
     }),
   );
@@ -393,16 +393,18 @@ export function createApp({ pool, config }: TrackerAppOptions): express.Express 
       const weekStart = new Date(todayStart.getTime() - 6 * DAY_MS);
       const dailyStart = new Date(todayStart.getTime() - (days - 1) * DAY_MS);
 
-      const allTime = await pool.query<{ count: number }>('SELECT COUNT(*)::int AS count FROM clicks');
-      const today = await pool.query<{ count: number }>('SELECT COUNT(*)::int AS count FROM clicks WHERE clicked_at >= $1', [
-        todayStart,
-      ]);
-      const week = await pool.query<{ count: number }>('SELECT COUNT(*)::int AS count FROM clicks WHERE clicked_at >= $1', [
-        weekStart,
-      ]);
+      const allTime = await pool.query<{ count: number }>('SELECT COUNT(*)::int AS count FROM clicks WHERE link_id IS NOT NULL');
+      const today = await pool.query<{ count: number }>(
+        'SELECT COUNT(*)::int AS count FROM clicks WHERE clicked_at >= $1 AND link_id IS NOT NULL',
+        [todayStart],
+      );
+      const week = await pool.query<{ count: number }>(
+        'SELECT COUNT(*)::int AS count FROM clicks WHERE clicked_at >= $1 AND link_id IS NOT NULL',
+        [weekStart],
+      );
 
       const recentClicks = await pool.query<{ clicked_at: Date | string }>(
-        'SELECT clicked_at FROM clicks WHERE clicked_at >= $1',
+        'SELECT clicked_at FROM clicks WHERE clicked_at >= $1 AND link_id IS NOT NULL',
         [dailyStart],
       );
       const byDay = new Map<string, number>();
@@ -438,7 +440,7 @@ export function createApp({ pool, config }: TrackerAppOptions): express.Express 
       const referrers = await pool.query<{ referrer: string; count: number }>(
         `SELECT referrer, COUNT(*)::int AS count
            FROM clicks
-          WHERE referrer IS NOT NULL AND referrer <> ''
+          WHERE link_id IS NOT NULL AND referrer IS NOT NULL AND referrer <> ''
           GROUP BY referrer`,
       );
       const hostCounts = new Map<string, number>();
