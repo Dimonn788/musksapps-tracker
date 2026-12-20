@@ -9,7 +9,7 @@
 | Метод | Путь | Доступ | Назначение |
 | --- | --- | --- | --- |
 | `GET` | `/healthz` | публичный | `200 { "status": "ok" }` |
-| `GET` | `/` | публичный | 302 → `MAIN_SITE_URL`, клик с `code = "root"` |
+| `GET` | `/` | ????????? | 302 ? `MAIN_SITE_URL`, ?????? ??????? ?? ????????? |
 | `GET` | `/r/:code` | публичный | 302 → `target_url` активной ссылки + клик; иначе HTML 404 в стиле MusksApps |
 | `GET` | `/api/admin/links` | Bearer | список ссылок с `clicks_total`, `clicks_today`, `last_click_at` |
 | `POST` | `/api/admin/links` | Bearer | создать ссылку: `title`, `code`, `target_url` |
